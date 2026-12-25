@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>脑图 - 思维导图工具</title>
+  <link rel="stylesheet" href="/static/css/style.css?v=55" />
+</head>
+<body>
+  <!-- 主应用 -->
+  <div id="app-view" class="app-view">
+    <!-- 顶部工具栏 -->
+    <header class="toolbar">
+      <div class="toolbar-left">
+        <span class="logo"><svg class="ico ico-lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="6" r="2"/><circle cx="20" cy="6" r="2"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="18" r="2"/><line x1="6" y1="7" x2="9.5" y2="10.5"/><line x1="18" y1="7" x2="14.5" y2="10.5"/><line x1="6" y1="17" x2="9.5" y2="13.5"/><line x1="18" y1="17" x2="14.5" y2="13.5"/></svg> 脑图</span>
+        <input type="text" id="map-title" class="title-input" value="新建脑图" />
+      </div>
+      <div class="toolbar-center">
+        <button id="btn-list" title="脑图列表"><svg class="ico" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span>列表</span></button>
+        <button id="btn-new" title="新建"><svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg><span>新建</span></button>
+        <button id="btn-save" title="保存 (Ctrl+S)"><svg class="ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><span>保存</span></button>
+        <button id="btn-export-image" title="导出为 PNG 图片"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><span>图片</span></button>
+        <button id="btn-animation" title="动画：快照与播放"><svg class="ico" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>动画</span></button>
+        <button id="btn-ai" title="AI 助手：生成导图/动画"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 1 3 3v1h1a3 3 0 0 1 3 3v1h1a2 2 0 0 1 2 2v3a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5v-3a2 2 0 0 1 2-2h1V9a3 3 0 0 1 3-3h1V5a3 3 0 0 1 1-3z"/><circle cx="9.5" cy="13" r="1"/><circle cx="14.5" cy="13" r="1"/></svg><span>AI</span></button>
+        <button id="btn-style" title="样式库：切换主题"><svg class="ico" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.83-.44-1.12-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.56-2.5 5.56-5.55C21.97 6.01 17.46 2 12 2z"/></svg><span>样式库</span></button>
+        <button id="btn-export" title="导出 JSON"><svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>导出</span></button>
+        <button id="btn-import" title="导入 JSON"><svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>导入</span></button>
+        <button id="btn-fit" title="适应窗口"><svg class="ico" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>适应</span></button>
+        <button id="btn-zoom-in" title="放大"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg><span>放大</span></button>
+        <button id="btn-zoom-out" title="缩小"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg><span>缩小</span></button>
+        <button id="btn-help" title="操作说明"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>说明</span></button>
+        <button id="btn-mcp" title="MCP 接入说明：供 WorkBuddy / 豆包 / 千问等 AI 助手调用"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M13 5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1z"/><path d="M4 14a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M13 14a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1z"/></svg><span>MCP</span></button>
+      </div>
+    </header>
+
+    <!-- 侧边栏：脑图列表 -->
+    <aside id="sidebar" class="sidebar hidden">
+      <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg> 我的脑图</h3>
+      <ul id="map-list"></ul>
+    </aside>
+
+    <!-- 动画面板 -->
+    <aside id="anim-panel" class="anim-panel hidden"></aside>
+
+    <!-- 思维导图画布 -->
+    <main class="canvas-wrap">
+      <svg id="canvas" class="canvas">
+        <g id="viewport">
+          <g id="links-layer"></g>
+          <g id="nodes-layer"></g>
+        </g>
+      </svg>
+
+      <!-- 浮层提示 -->
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- 节点编辑输入框 -->
+      <input id="node-editor" class="node-editor hidden" />
+    </main>
+
+    <!-- 操作说明弹窗 -->
+    <div id="help-modal" class="modal hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> 操作说明</h2>
+          <button id="btn-help-close" class="modal-close" title="关闭"><svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+        <div class="modal-body">
+          <div class="help-section">
+            <h3><svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg> 快捷键</h3>
+            <table class="help-table">
+              <tr><td><kbd>Tab</kbd></td><td>添加子节点</td></tr>
+              <tr><td><kbd>Enter</kbd></td><td>添加兄弟节点</td></tr>
+              <tr><td><kbd>F2</kbd> / 双击</td><td>编辑节点文本</td></tr>
+              <tr><td><kbd>Del</kbd> / <kbd>Backspace</kbd></td><td>删除节点</td></tr>
+              <tr><td><kbd>Space</kbd></td><td>展开 / 收缩选中节点的子树</td></tr>
+              <tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>移动选中节点</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>保存脑图</td></tr>
+            </table>
+          </div>
+          <div class="help-section">
+            <h3><svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><line x1="12" y1="7" x2="12" y2="11"/></svg> 鼠标操作</h3>
+            <table class="help-table">
+              <tr><td>单击节点</td><td>选中节点</td></tr>
+              <tr><td>双击节点</td><td>进入编辑</td></tr>
+              <tr><td>拖拽节点</td><td>自由定位（不影响子节点）</td></tr>
+              <tr><td>右键节点</td><td>弹出菜单（编辑/添加/展开收缩/方向/重置位置/样式/删除）</td></tr>
+              <tr><td>点击节点右侧 ⊖ / ⊕</td><td>展开或收缩该节点子树</td></tr>
+              <tr><td>拖拽空白</td><td>平移画布</td></tr>
+              <tr><td>鼠标滚轮</td><td>缩放画布</td></tr>
+            </table>
+          </div>
+          <div class="help-section">
+            <h3><svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> 功能面板</h3>
+            <table class="help-table">
+              <tr><td>样式库</td><td>切换整图主题（7 种）、单节点样式、亮色/暗色背景</td></tr>
+              <tr><td>导出图片</td><td>将当前脑图导出为 PNG 图片</td></tr>
+              <tr><td>动画</td><td>添加快照并播放，节点间平滑过渡，连线与选中节点流光效果</td></tr>
+              <tr><td>展开 / 收缩</td><td>右键菜单中展开/收缩当前节点或全部节点</td></tr>
+              <tr><td>重置位置</td><td>右键菜单中，清除节点自由坐标回到自动布局</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MCP 使用说明弹窗 -->
+    <div id="mcp-modal" class="modal hidden">
+      <div class="modal-card mcp-card">
+        <div class="modal-header">
+          <h2><svg class="ico" viewBox="0 0 24 24"><path d="M4 5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M13 5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1z"/><path d="M4 14a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M13 14a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1z"/></svg> MCP 接入说明</h2>
+          <button id="btn-mcp-close" class="modal-close" title="关闭"><svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+        <div class="modal-body mcp-body">
+          <div class="help-section">
+            <h3>什么是 MCP？</h3>
+            <p class="mcp-intro">本应用内置了 MCP（Model Context Protocol）服务。WorkBuddy、豆包、千问、Claude Desktop、Cline 等支持 MCP 的 AI 助手接入后，可以直接帮你<b>创建思维导图、生成导图动画、导出视频</b>，内容会自动保存到本应用中，与 Web 界面同步。</p>
+          </div>
+
+          <div class="help-section">
+            <h3>接入方式一：SSE 远程接入（云端 AI 助手）</h3>
+            <p class="mcp-intro">适用于 WorkBuddy、豆包、千问等远程/云端助手。<b>服务地址</b>（需保持本应用处于运行状态）：</p>
+            <div class="mcp-code">http://localhost:10007/mcp/sse</div>
+            <p class="mcp-tip">端口与本应用启动地址一致，改端口请同步修改。无需鉴权 Token。</p>
+            <p class="mcp-intro" style="margin-top:10px;"><b>WorkBuddy 配置示例</b>（在 MCP 服务配置中添加）：</p>
+            <pre class="mcp-pre">{
+  "mcpServers": {
+    "mindflick": {
+      "type": "sse",
+      "url": "http://localhost:10007/mcp/sse"
+    }
+  }
+}</pre>
+            <p class="mcp-intro" style="margin-top:10px;"><b>豆包 / 千问</b>：在其「MCP 服务器 / 添加服务」中添加一个 <b>SSE</b> 类型的服务，URL 填写上面的地址即可；若仅支持 Streamable HTTP 类型，可将 URL 指向 http://localhost:10007/mcp</p>
+          </div>
+
+          <div class="help-section">
+            <h3>接入方式二：stdio 本地命令（桌面客户端）</h3>
+            <p class="mcp-intro">适用于 Claude Desktop、Cline 等支持 stdio（本地命令）类型的客户端，在 MCP 配置中添加命令方式服务：</p>
+            <pre class="mcp-pre">{
+  "mcpServers": {
+    "mindflick": {
+      "type": "stdio",
+      "command": "C:\\Users\\zz\\Desktop\\MindFlick\\MindFlick.exe",
+      "args": ["-mcp-stdio"],
+      "cwd": "C:\\Users\\zz\\Desktop\\MindFlick"
+    }
+  }
+}</pre>
+            <p class="mcp-tip">注意：stdio 模式必须加 <b>-mcp-stdio</b> 参数，否则启动的是普通浏览器服务而非 MCP 协议。程序同一时间只能运行一个实例（stdio 与 HTTP 共用同一个数据库文件）。</p>
+          </div>
+
+          <div class="help-section">
+            <h3>可用工具</h3>
+            <table class="help-table mcp-table">
+              <tr><th>工具</th><th>说明</th></tr>
+              <tr><td>create_mindmap</td><td>创建导图。title 必填；root_json 可选，不填则生成空白图</td></tr>
+              <tr><td>list_mindmaps</td><td>列出所有导图（id + title）</td></tr>
+              <tr><td>get_mindmap</td><td>获取导图完整内容（含节点结构与动画快照）</td></tr>
+              <tr><td>update_mindmap</td><td>更新导图标题或节点结构</td></tr>
+              <tr><td>delete_mindmap</td><td>删除导图</td></tr>
+              <tr><td>generate_mindmap</td><td>你描述主题，AI 按下方导图结构规范生成 root_json 传入，系统校验后保存</td></tr>
+              <tr><td>generate_animation</td><td>AI 先用 get_mindmap 获取真实节点，再按动画快照规范生成 snapshots_json 传入，系统写入该导图</td></tr>
+              <tr><td>export_video</td><td>生成视频导出任务，返回 play_url；浏览器打开后自动播放，可一键录制 webm 视频</td></tr>
+            </table>
+          </div>
+
+          <div class="help-section">
+            <h3>generate_mindmap / generate_animation 数据规范</h3>
+            <p class="mcp-intro">这两个工具<b>不调用本应用配置的 AI 接口</b>，由 AI 助手按下列规范生成数据结构传给系统校验入库：</p>
+            <p class="mcp-intro" style="margin-top:8px;"><b>root_json（导图结构）</b>示例：</p>
+            <pre class="mcp-pre">{"id":"root","topic":"中心主题","theme":"classic","bg":"light",
+"children":[{"id":"n1","topic":"子主题","direction":"right","children":[]}]}</pre>
+            <p class="mcp-tip">根节点直接用 "root"；其余 id 唯一建议 "n_"+随机串；一级子节点必须设 direction 为 left/right 并左右均衡。</p>
+            <p class="mcp-intro" style="margin-top:10px;"><b>snapshots_json（动画快照数组）</b>示例：</p>
+            <pre class="mcp-pre">[{"name":"总览","delay":5000,"narration":"解说文字",
+"state":{"selectedId":"root","collapsed":{"n1":true},"positions":{},
+"view":{"scale":0.7,"tx":0,"ty":0}}}]</pre>
+            <p class="mcp-tip">快照序列建议「逐级展开+逐一解说」：总览 → 逐个选中分支逐级展开 → 结尾展开全部节点做总结；collapsed 映射的键是折叠的节点 id；selectedId 必须用导图真实节点 id。</p>
+          </div>
+
+          <div class="help-section">
+            <h3>典型使用流程</h3>
+            <ol class="mcp-steps">
+              <li>让 AI 调用 <b>generate_mindmap</b>：“帮我生成一张关于《XXX》的思维导图”</li>
+              <li>让 AI 调用 <b>generate_animation</b>（传入上一步返回的 id）：“为这张导图生成逐级展开讲解的动画”</li>
+              <li>让 AI 调用 <b>export_video</b>（同样传入 id），得到 play_url</li>
+              <li>在浏览器打开 play_url，页面自动播放动画，点击“开始录制”即可导出为视频文件</li>
+            </ol>
+          </div>
+
+          <div class="help-section">
+            <h3>注意事项</h3>
+            <ul class="mcp-steps">
+              <li>接入前请先启动本应用（双击 MindFlick.exe），SSE 方式要求应用保持运行，stdio 方式由客户端自动拉起。</li>
+              <li>generate_mindmap / generate_animation 由 AI 助手自行生成数据，无需在应用内配置任何大模型接口。</li>
+              <li>视频导出是浏览器端录制（webm 格式），导出过程中请保持录制页面在前台。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 隐藏的文件上传 -->
+    <input type="file" id="file-input" accept="application/json" class="hidden" />
+  </div>
+
+  <script src="/static/js/api.js?v=55"></script>
+  <script src="/static/js/context-menu.js?v=55"></script>
+  <script src="/static/js/style-lib.js?v=55"></script>
+  <script src="/static/js/mindmap.js?v=55"></script>
+  <script src="/static/js/animation.js?v=55"></script>
+  <script src="/static/js/ai.js?v=55"></script>
+  <script src="/static/js/app.js?v=55"></script>
+</body>
+</html>

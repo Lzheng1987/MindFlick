@@ -1,0 +1,20 @@
+# 运行数据与编译产物（含测试数据，不入库）
+naotu.db
+naotu.db-*
+*.db
+config.json
+MindFlick.exe
+MindFlick.exe~
+*.exe
+*.exe~
+
+# 用户上传的音频等运行时文件
+uploads/*
+!uploads/.gitkeep
+
+# 系统 / 编辑器临时文件
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
