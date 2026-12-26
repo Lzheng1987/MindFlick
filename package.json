@@ -1,0 +1,13 @@
+{
+  "name": "mindflick-node",
+  "version": "1.0.0",
+  "private": true,
+  "description": "脑图（思维导图）工具的 Node.js 版本，与 Go 版本功能一致，运行时零第三方依赖",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
