@@ -3,7 +3,9 @@ package handler
 
 import (
 	"bytes"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
@@ -12,7 +14,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"naotu/internal/config"
@@ -57,37 +61,49 @@ func (h *TTSHandler) Generate(w http.ResponseWriter, r *http.Request, _ router.P
 
 	cfg := loadConfig(h.repo)
 
-	// 优先使用火山引擎 TTS
+	// 按优先级收集已启用的 TTS 服务，失败时自动尝试下一个
+	type ttsCandidate struct {
+		name string
+		run  func() (string, string, error)
+	}
+	var candidates []ttsCandidate
 	if cfg.VolcanoTTS.Enabled && cfg.VolcanoTTS.AppID != "" && cfg.VolcanoTTS.AccessToken != "" {
-		audio, fmt, err := h.volcanoTTS(req.Text, req.Voice, &cfg.VolcanoTTS)
-		if err != nil {
-			// 火山失败时尝试 ChatTTS
-			if cfg.ChatTTS.Enabled {
-				audio2, fmt2, err2 := h.chatTTS(req.Text, req.Voice, &cfg.ChatTTS)
-				if err2 == nil {
-					writeJSON(w, http.StatusOK, map[string]any{"audio": audio2, "format": fmt2})
-					return
-				}
-			}
-			writeError(w, http.StatusInternalServerError, "volcano TTS failed: "+err.Error())
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"audio": audio, "format": fmt})
-		return
+		candidates = append(candidates, ttsCandidate{"volcano", func() (string, string, error) {
+			return h.volcanoTTS(req.Text, req.Voice, &cfg.VolcanoTTS)
+		}})
 	}
-
-	// 其次使用 ChatTTS
+	if cfg.TencentTTS.Enabled && cfg.TencentTTS.SecretID != "" && cfg.TencentTTS.SecretKey != "" {
+		candidates = append(candidates, ttsCandidate{"tencent", func() (string, string, error) {
+			return h.tencentTTS(req.Text, req.Voice, &cfg.TencentTTS)
+		}})
+	}
+	if cfg.AliyunTTS.Enabled && cfg.AliyunTTS.APIKey != "" {
+		candidates = append(candidates, ttsCandidate{"aliyun", func() (string, string, error) {
+			return h.aliyunTTS(req.Text, req.Voice, &cfg.AliyunTTS)
+		}})
+	}
 	if cfg.ChatTTS.Enabled && cfg.ChatTTS.APIURL != "" {
-		audio, fmt, err := h.chatTTS(req.Text, req.Voice, &cfg.ChatTTS)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "chat TTS failed: "+err.Error())
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"audio": audio, "format": fmt})
+		candidates = append(candidates, ttsCandidate{"chat", func() (string, string, error) {
+			return h.chatTTS(req.Text, req.Voice, &cfg.ChatTTS)
+		}})
+	}
+	if len(candidates) == 0 {
+		writeError(w, http.StatusBadRequest, "no TTS service enabled, please configure in settings")
 		return
 	}
 
-	writeError(w, http.StatusBadRequest, "no TTS service enabled, please configure in settings")
+	var lastErrName string
+	var lastErr error
+	for _, cand := range candidates {
+		audio, fmtStr, err := cand.run()
+		if err == nil {
+			writeJSON(w, http.StatusOK, map[string]any{"audio": audio, "format": fmtStr})
+			return
+		}
+		lastErrName = cand.name
+		lastErr = err
+	}
+	writeError(w, http.StatusInternalServerError, lastErrName+" TTS failed: "+lastErr.Error())
 }
 
 // Test 测试 TTS 配置是否正确
@@ -98,6 +114,11 @@ func (h *TTSHandler) Test(w http.ResponseWriter, r *http.Request, _ router.Param
 		Provider    string `json:"provider"`
 		AppID       string `json:"app_id"`
 		AccessToken string `json:"access_token"`
+		SecretID    string `json:"secret_id"`
+		SecretKey   string `json:"secret_key"`
+		Region      string `json:"region"`
+		APIKey      string `json:"api_key"`
+		Model       string `json:"model"`
 		APIURL      string `json:"api_url"`
 		Voice       string `json:"voice"`
 	}
@@ -168,6 +189,92 @@ func (h *TTSHandler) Test(w http.ResponseWriter, r *http.Request, _ router.Param
 			Voice:   voice,
 		}
 		audio, fmtStr, err := h.chatTTS(testText, "", testCfg)
+		if err != nil {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"success": false,
+				"message": "测试失败：" + err.Error(),
+			})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"success": true,
+			"message": "测试成功，已生成语音",
+			"audio":   audio,
+			"format":  fmtStr,
+		})
+
+	case "tencent":
+		secretID := strings.TrimSpace(req.SecretID)
+		if secretID == "" {
+			secretID = cfg.TencentTTS.SecretID
+		}
+		secretKey := strings.TrimSpace(req.SecretKey)
+		if secretKey == "" || secretKey == "******" {
+			secretKey = cfg.TencentTTS.SecretKey
+		}
+		region := strings.TrimSpace(req.Region)
+		if region == "" {
+			region = cfg.TencentTTS.Region
+		}
+		voice := strings.TrimSpace(req.Voice)
+		if voice == "" {
+			voice = cfg.TencentTTS.Voice
+		}
+		if secretID == "" || secretKey == "" {
+			writeError(w, http.StatusBadRequest, "SecretId 或 SecretKey 未配置")
+			return
+		}
+		testCfg := &config.TencentTTS{
+			Enabled:   true,
+			SecretID:  secretID,
+			SecretKey: secretKey,
+			Region:    region,
+			Voice:     voice,
+		}
+		audio, fmtStr, err := h.tencentTTS(testText, "", testCfg)
+		if err != nil {
+			writeJSON(w, http.StatusOK, map[string]any{
+				"success": false,
+				"message": "测试失败：" + err.Error(),
+			})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"success": true,
+			"message": "测试成功，已生成语音",
+			"audio":   audio,
+			"format":  fmtStr,
+		})
+
+	case "aliyun":
+		apiKey := strings.TrimSpace(req.APIKey)
+		if apiKey == "" || apiKey == "******" {
+			apiKey = cfg.AliyunTTS.APIKey
+		}
+		if apiKey == "" {
+			writeError(w, http.StatusBadRequest, "API Key 未配置")
+			return
+		}
+		model := strings.TrimSpace(req.Model)
+		if model == "" {
+			model = cfg.AliyunTTS.Model
+		}
+		voice := strings.TrimSpace(req.Voice)
+		if voice == "" {
+			voice = cfg.AliyunTTS.Voice
+		}
+		apiURL := strings.TrimSpace(req.APIURL)
+		if apiURL == "" {
+			apiURL = cfg.AliyunTTS.APIURL
+		}
+		testCfg := &config.AliyunTTS{
+			Enabled: true,
+			APIKey:  apiKey,
+			Model:   model,
+			Voice:   voice,
+			APIURL:  apiURL,
+		}
+		audio, fmtStr, err := h.aliyunTTS(testText, "", testCfg)
 		if err != nil {
 			writeJSON(w, http.StatusOK, map[string]any{
 				"success": false,
@@ -433,6 +540,314 @@ func (h *TTSHandler) chatTTSSingle(text, voice string, c *config.ChatTTS) (strin
 	return audioB64, fmtStr, nil
 }
 
+// parseTencentVoiceType 解析腾讯云 TTS 音色 ID（数字），留空使用默认音色 101001
+func parseTencentVoiceType(voice string) (int64, error) {
+	v := strings.TrimSpace(voice)
+	if v == "" {
+		return 101001, nil
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n <= 0 {
+		return 0, fmt.Errorf("tencent TTS voice_type 应为数字: %s", voice)
+	}
+	return n, nil
+}
+
+// tencentTTS 调用腾讯云语音合成接口（TextToVoice），长文本自动分段合成并拼接 WAV
+func (h *TTSHandler) tencentTTS(text, voiceOverride string, c *config.TencentTTS) (string, string, error) {
+	voice := c.Voice
+	if voiceOverride != "" {
+		voice = voiceOverride
+	}
+	voiceType, err := parseTencentVoiceType(voice)
+	if err != nil {
+		return "", "", err
+	}
+
+	// 查缓存
+	if audio, fmtStr, ok := h.cache.GetTTSCache(text, voice, "tencent"); ok {
+		return audio, fmtStr, nil
+	}
+
+	const maxSegChars = 80
+	segments := splitTextForTTS(text, maxSegChars)
+	if len(segments) == 0 {
+		segments = []string{text}
+	}
+
+	var audioB64, fmtStr string
+	if len(segments) <= 1 {
+		b, f, err := h.tencentTTSSingle(text, voiceType, c)
+		if err != nil {
+			return "", "", err
+		}
+		audioB64, fmtStr = b, f
+	} else {
+		parts := make([][]byte, 0, len(segments))
+		f := "wav"
+		for i, seg := range segments {
+			b, ff, err := h.tencentTTSSingle(seg, voiceType, c)
+			if err != nil {
+				return "", "", fmt.Errorf("合成第 %d 段失败: %w", i+1, err)
+			}
+			data, derr := base64.StdEncoding.DecodeString(b)
+			if derr != nil {
+				return "", "", fmt.Errorf("解码第 %d 段音频失败: %w", i+1, derr)
+			}
+			parts = append(parts, data)
+			f = ff
+		}
+		merged, merr := concatWAV(parts)
+		if merr != nil {
+			merged = parts[0]
+		}
+		audioB64 = base64.StdEncoding.EncodeToString(merged)
+		fmtStr = f
+	}
+
+	_ = h.cache.SetTTSCache(text, voice, "tencent", audioB64, fmtStr)
+	return audioB64, fmtStr, nil
+}
+
+// tencentTTSSingle 调用腾讯云 TextToVoice 合成单段文本，返回 (audio_base64, format, err)
+func (h *TTSHandler) tencentTTSSingle(text string, voiceType int64, c *config.TencentTTS) (string, string, error) {
+	region := strings.TrimSpace(c.Region)
+	if region == "" {
+		region = "ap-guangzhou"
+	}
+	sessionID, err := genReqID()
+	if err != nil {
+		return "", "", fmt.Errorf("gen session id: %w", err)
+	}
+	payload := map[string]any{
+		"Text":            text,
+		"SessionId":       sessionID,
+		"VoiceType":       voiceType,
+		"Codec":           "wav",
+		"SampleRate":      16000,
+		"Speed":           0,
+		"Volume":          0,
+		"PrimaryLanguage": 1,
+		"ModelType":       1,
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return "", "", err
+	}
+	respBody, err := h.tencentCloudRequest("tts", "tts.tencentcloudapi.com", region, "TextToVoice", "2019-08-23", body, c.SecretID, c.SecretKey)
+	if err != nil {
+		return "", "", err
+	}
+	var result struct {
+		Response struct {
+			Audio string `json:"Audio"`
+			Error *struct {
+				Code    string `json:"Code"`
+				Message string `json:"Message"`
+			} `json:"Error"`
+		} `json:"Response"`
+	}
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return "", "", err
+	}
+	if result.Response.Error != nil {
+		return "", "", fmt.Errorf("tencent TTS error: code=%s msg=%s", result.Response.Error.Code, result.Response.Error.Message)
+	}
+	if result.Response.Audio == "" {
+		return "", "", fmt.Errorf("tencent TTS: empty audio")
+	}
+	return result.Response.Audio, "wav", nil
+}
+
+// tencentCloudRequest 使用 TC3-HMAC-SHA256 签名调用腾讯云 API（POST JSON）
+func (h *TTSHandler) tencentCloudRequest(service, host, region, action, version string, payload []byte, secretID, secretKey string) ([]byte, error) {
+	now := time.Now().UTC()
+	timestamp := now.Unix()
+	date := now.Format("2006-01-02")
+
+	const contentType = "application/json; charset=utf-8"
+	canonicalHeaders := "content-type:" + contentType + "\nhost:" + host + "\n"
+	signedHeaders := "content-type;host"
+	canonicalRequest := "POST\n/\n\n" + canonicalHeaders + "\n" + signedHeaders + "\n" + sha256Hex(payload)
+
+	scope := date + "/" + service + "/tc3_request"
+	stringToSign := "TC3-HMAC-SHA256\n" + strconv.FormatInt(timestamp, 10) + "\n" + scope + "\n" + sha256Hex([]byte(canonicalRequest))
+
+	secretDate := hmacSHA256([]byte("TC3"+secretKey), date)
+	secretService := hmacSHA256(secretDate, service)
+	secretSigning := hmacSHA256(secretService, "tc3_request")
+	signature := hex.EncodeToString(hmacSHA256(secretSigning, stringToSign))
+	authorization := "TC3-HMAC-SHA256 Credential=" + secretID + "/" + scope + ", SignedHeaders=" + signedHeaders + ", Signature=" + signature
+
+	req, err := http.NewRequest("POST", "https://"+host+"/", bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	req.Host = host
+	req.Header.Set("Content-Type", contentType)
+	req.Header.Set("X-TC-Action", action)
+	req.Header.Set("X-TC-Timestamp", strconv.FormatInt(timestamp, 10))
+	req.Header.Set("X-TC-Version", version)
+	if region != "" {
+		req.Header.Set("X-TC-Region", region)
+	}
+	req.Header.Set("Authorization", authorization)
+
+	resp, err := h.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("tencent API returned %d: %s", resp.StatusCode, string(respBody))
+	}
+	return respBody, nil
+}
+
+func hmacSHA256(key []byte, data string) []byte {
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte(data))
+	return mac.Sum(nil)
+}
+
+func sha256Hex(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+const defaultAliyunTTSURL = "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
+
+// aliyunTTS 调用阿里云 DashScope 语音合成接口（CosyVoice / Qwen-TTS），长文本自动分段合成并拼接 WAV
+func (h *TTSHandler) aliyunTTS(text, voiceOverride string, c *config.AliyunTTS) (string, string, error) {
+	voice := strings.TrimSpace(c.Voice)
+	if voiceOverride != "" {
+		voice = strings.TrimSpace(voiceOverride)
+	}
+	if voice == "" {
+		voice = "longxiaochun"
+	}
+	model := strings.TrimSpace(c.Model)
+	if model == "" {
+		model = "cosyvoice-v2"
+	}
+	apiURL := strings.TrimSpace(c.APIURL)
+	if apiURL == "" {
+		apiURL = defaultAliyunTTSURL
+	}
+
+	// 查缓存
+	if audio, fmtStr, ok := h.cache.GetTTSCache(text, voice, "aliyun"); ok {
+		return audio, fmtStr, nil
+	}
+
+	const maxSegChars = 80
+	segments := splitTextForTTS(text, maxSegChars)
+	if len(segments) == 0 {
+		segments = []string{text}
+	}
+
+	var audioB64, fmtStr string
+	if len(segments) <= 1 {
+		b, f, err := h.aliyunTTSSingle(text, voice, model, apiURL, c.APIKey)
+		if err != nil {
+			return "", "", err
+		}
+		audioB64, fmtStr = b, f
+	} else {
+		parts := make([][]byte, 0, len(segments))
+		f := "wav"
+		for i, seg := range segments {
+			b, ff, err := h.aliyunTTSSingle(seg, voice, model, apiURL, c.APIKey)
+			if err != nil {
+				return "", "", fmt.Errorf("合成第 %d 段失败: %w", i+1, err)
+			}
+			data, derr := base64.StdEncoding.DecodeString(b)
+			if derr != nil {
+				return "", "", fmt.Errorf("解码第 %d 段音频失败: %w", i+1, derr)
+			}
+			parts = append(parts, data)
+			f = ff
+		}
+		merged, merr := concatWAV(parts)
+		if merr != nil {
+			merged = parts[0]
+		}
+		audioB64 = base64.StdEncoding.EncodeToString(merged)
+		fmtStr = f
+	}
+
+	_ = h.cache.SetTTSCache(text, voice, "aliyun", audioB64, fmtStr)
+	return audioB64, fmtStr, nil
+}
+
+// aliyunTTSSingle 调用阿里云 DashScope 合成单段文本，返回 (audio_base64, format, err)
+func (h *TTSHandler) aliyunTTSSingle(text, voice, model, apiURL, apiKey string) (string, string, error) {
+	payload := map[string]any{
+		"model": model,
+		"input": map[string]any{
+			"text":  text,
+			"voice": voice,
+		},
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return "", "", err
+	}
+	req, err := http.NewRequest("POST", apiURL, bytes.NewReader(body))
+	if err != nil {
+		return "", "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := h.client.Do(req)
+	if err != nil {
+		return "", "", err
+	}
+	defer resp.Body.Close()
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", "", err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return "", "", fmt.Errorf("aliyun API returned %d: %s", resp.StatusCode, string(respBody))
+	}
+
+	var result struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+		Output  struct {
+			Audio struct {
+				Data string `json:"data"`
+				URL  string `json:"url"`
+			} `json:"audio"`
+		} `json:"output"`
+	}
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return "", "", err
+	}
+	// DashScope 失败时 HTTP 状态码可能仍为 200，通过 code/message 返回错误
+	if result.Code != "" && result.Code != "200" {
+		return "", "", fmt.Errorf("aliyun TTS error: code=%s msg=%s", result.Code, result.Message)
+	}
+	fmtStr := inferFormatFromURL(result.Output.Audio.URL, "wav")
+	if result.Output.Audio.Data != "" {
+		return result.Output.Audio.Data, fmtStr, nil
+	}
+	if result.Output.Audio.URL != "" {
+		audioBytes, derr := h.downloadAudio(result.Output.Audio.URL)
+		if derr != nil {
+			return "", "", fmt.Errorf("下载音频失败: %w", derr)
+		}
+		return base64.StdEncoding.EncodeToString(audioBytes), fmtStr, nil
+	}
+	return "", "", fmt.Errorf("aliyun TTS: empty audio")
+}
+
 // splitTextForTTS 按句切分长文本，单段不超过 maxChars 字符
 // 切分优先级：换行 > 中英文句号/问号/叹号 > 逗号 > 空格 > 硬切
 func splitTextForTTS(text string, maxChars int) []string {
@@ -669,6 +1084,9 @@ func looksLikeJSON(b []byte) bool {
 // inferFormatFromURL 从文件名/URL 推断音频格式，默认 fallback
 func inferFormatFromURL(name, fallback string) string {
 	low := strings.ToLower(name)
+	if i := strings.IndexAny(low, "?#"); i >= 0 {
+		low = low[:i]
+	}
 	for _, ext := range []string{".wav", ".mp3", ".ogg", ".m4a", ".aac"} {
 		if strings.HasSuffix(low, ext) {
 			return strings.TrimPrefix(ext, ".")

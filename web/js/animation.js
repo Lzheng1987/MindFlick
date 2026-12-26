@@ -945,6 +945,14 @@
                   <span>火山引擎 TTS</span>
                 </label>
                 <label class="config-radio">
+                  <input type="radio" name="tts-provider" value="tencent" id="tts-tencent" />
+                  <span>腾讯云 TTS</span>
+                </label>
+                <label class="config-radio">
+                  <input type="radio" name="tts-provider" value="aliyun" id="tts-aliyun" />
+                  <span>阿里云 TTS</span>
+                </label>
+                <label class="config-radio">
                   <input type="radio" name="tts-provider" value="chat" id="tts-chat" />
                   <span>ChatTTS</span>
                 </label>
@@ -959,6 +967,32 @@
                     <span>测试火山引擎 TTS</span>
                   </button>
                   <span id="tts-volcano-test-result" class="config-test-result"></span>
+                </div>
+              </div>
+              <div class="tts-fields tts-tencent-fields hidden">
+                <div class="config-row"><label>SecretId</label><input type="text" id="cfg-tencent-secretid" placeholder="腾讯云 API SecretId" /></div>
+                <div class="config-row"><label>SecretKey</label><input type="password" id="cfg-tencent-secretkey" placeholder="腾讯云 API SecretKey（留空不修改）" /></div>
+                <div class="config-row"><label>地域</label><input type="text" id="cfg-tencent-region" placeholder="默认 ap-guangzhou" /></div>
+                <div class="config-row"><label>音色 ID</label><input type="text" id="cfg-tencent-voice" placeholder="VoiceType，默认 101001" /></div>
+                <div class="config-test-row">
+                  <button id="tts-tencent-test" class="anim-btn-small" title="使用当前填写的配置发送一次测试请求">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+                    <span>测试腾讯云 TTS</span>
+                  </button>
+                  <span id="tts-tencent-test-result" class="config-test-result"></span>
+                </div>
+              </div>
+              <div class="tts-fields tts-aliyun-fields hidden">
+                <div class="config-row"><label>API Key</label><input type="password" id="cfg-aliyun-key" placeholder="DashScope API Key（留空不修改）" /></div>
+                <div class="config-row"><label>模型</label><input type="text" id="cfg-aliyun-model" placeholder="默认 cosyvoice-v2" /></div>
+                <div class="config-row"><label>音色</label><input type="text" id="cfg-aliyun-voice" placeholder="默认 longxiaochun" /></div>
+                <div class="config-row"><label>API URL</label><input type="text" id="cfg-aliyun-url" placeholder="留空使用默认 DashScope 地址" /></div>
+                <div class="config-test-row">
+                  <button id="tts-aliyun-test" class="anim-btn-small" title="使用当前填写的配置发送一次测试请求">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+                    <span>测试阿里云 TTS</span>
+                  </button>
+                  <span id="tts-aliyun-test-result" class="config-test-result"></span>
                 </div>
               </div>
               <div class="tts-fields tts-chat-fields hidden">
@@ -995,11 +1029,15 @@
       // TTS provider 单选切换（互斥）
       const ttsRadios = modal.querySelectorAll('input[name="tts-provider"]');
       const ttsVolcanoFields = modal.querySelector('.tts-volcano-fields');
+      const ttsTencentFields = modal.querySelector('.tts-tencent-fields');
+      const ttsAliyunFields = modal.querySelector('.tts-aliyun-fields');
       const ttsChatFields = modal.querySelector('.tts-chat-fields');
       const updateTTSFields = () => {
         const checked = modal.querySelector('input[name="tts-provider"]:checked');
         const val = checked ? checked.value : 'none';
         ttsVolcanoFields.classList.toggle('hidden', val !== 'volcano');
+        ttsTencentFields.classList.toggle('hidden', val !== 'tencent');
+        ttsAliyunFields.classList.toggle('hidden', val !== 'aliyun');
         ttsChatFields.classList.toggle('hidden', val !== 'chat');
       };
       ttsRadios.forEach(radio => { radio.onchange = updateTTSFields; });
@@ -1016,14 +1054,23 @@
 
       // 测试火山引擎 TTS 配置
       document.getElementById('tts-volcano-test').onclick = () => this._handleTTSTest(modal, 'volcano');
+      // 测试腾讯云 TTS 配置
+      document.getElementById('tts-tencent-test').onclick = () => this._handleTTSTest(modal, 'tencent');
+      // 测试阿里云 TTS 配置
+      document.getElementById('tts-aliyun-test').onclick = () => this._handleTTSTest(modal, 'aliyun');
       // 测试 ChatTTS 配置
       document.getElementById('tts-chat-test').onclick = () => this._handleTTSTest(modal, 'chat');
     },
 
     // 测试 TTS 配置：使用当前表单填写的值（不保存）发送一次测试请求
     _handleTTSTest(modal, provider) {
-      const resultId = provider === 'volcano' ? 'tts-volcano-test-result' : 'tts-chat-test-result';
-      const btnId = provider === 'volcano' ? 'tts-volcano-test' : 'tts-chat-test';
+      const domIds = {
+        volcano: ['tts-volcano-test-result', 'tts-volcano-test'],
+        tencent: ['tts-tencent-test-result', 'tts-tencent-test'],
+        aliyun: ['tts-aliyun-test-result', 'tts-aliyun-test'],
+        chat: ['tts-chat-test-result', 'tts-chat-test'],
+      };
+      const [resultId, btnId] = domIds[provider] || domIds.chat;
       const resultEl = document.getElementById(resultId);
       const testBtn = document.getElementById(btnId);
 
@@ -1032,6 +1079,16 @@
         data.app_id = (document.getElementById('cfg-volcano-appid') || {}).value || '';
         data.access_token = (document.getElementById('cfg-volcano-token') || {}).value || '';
         data.voice = (document.getElementById('cfg-volcano-voice') || {}).value || '';
+      } else if (provider === 'tencent') {
+        data.secret_id = (document.getElementById('cfg-tencent-secretid') || {}).value || '';
+        data.secret_key = (document.getElementById('cfg-tencent-secretkey') || {}).value || '';
+        data.region = (document.getElementById('cfg-tencent-region') || {}).value || '';
+        data.voice = (document.getElementById('cfg-tencent-voice') || {}).value || '';
+      } else if (provider === 'aliyun') {
+        data.api_key = (document.getElementById('cfg-aliyun-key') || {}).value || '';
+        data.model = (document.getElementById('cfg-aliyun-model') || {}).value || '';
+        data.voice = (document.getElementById('cfg-aliyun-voice') || {}).value || '';
+        data.api_url = (document.getElementById('cfg-aliyun-url') || {}).value || '';
       } else {
         data.api_url = (document.getElementById('cfg-chat-url') || {}).value || '';
         data.voice = (document.getElementById('cfg-chat-voice') || {}).value || '';
@@ -1100,6 +1157,8 @@
         // 互斥选中：火山引擎优先
         let provider = 'none';
         if (cfg.volcano_tts && cfg.volcano_tts.enabled) provider = 'volcano';
+        else if (cfg.tencent_tts && cfg.tencent_tts.enabled) provider = 'tencent';
+        else if (cfg.aliyun_tts && cfg.aliyun_tts.enabled) provider = 'aliyun';
         else if (cfg.chat_tts && cfg.chat_tts.enabled) provider = 'chat';
         const radio = modal.querySelector('input[name="tts-provider"][value="' + provider + '"]');
         if (radio) radio.checked = true;
@@ -1112,6 +1171,26 @@
         if (appidInput) appidInput.value = vtts.app_id || '';
         if (tokenInput) tokenInput.placeholder = vtts.access_token ? '已设置（******），留空不修改' : '输入访问令牌';
         if (voiceInput) voiceInput.value = vtts.voice || '';
+        // 腾讯云字段
+        const ttts = cfg.tencent_tts || {};
+        const tSecretId = document.getElementById('cfg-tencent-secretid');
+        const tSecretKey = document.getElementById('cfg-tencent-secretkey');
+        const tRegion = document.getElementById('cfg-tencent-region');
+        const tVoice = document.getElementById('cfg-tencent-voice');
+        if (tSecretId) tSecretId.value = ttts.secret_id || '';
+        if (tSecretKey) tSecretKey.placeholder = ttts.secret_key ? '已设置（******），留空不修改' : '腾讯云 API SecretKey';
+        if (tRegion) tRegion.value = ttts.region || '';
+        if (tVoice) tVoice.value = ttts.voice || '';
+        // 阿里云字段
+        const atts = cfg.aliyun_tts || {};
+        const aKey = document.getElementById('cfg-aliyun-key');
+        const aModel = document.getElementById('cfg-aliyun-model');
+        const aVoice = document.getElementById('cfg-aliyun-voice');
+        const aUrl = document.getElementById('cfg-aliyun-url');
+        if (aKey) aKey.placeholder = atts.api_key ? '已设置（******），留空不修改' : 'DashScope API Key';
+        if (aModel) aModel.value = atts.model || '';
+        if (aVoice) aVoice.value = atts.voice || '';
+        if (aUrl) aUrl.value = atts.api_url || '';
         // ChatTTS 字段
         const ctts = cfg.chat_tts || {};
         const urlInput = document.getElementById('cfg-chat-url');
@@ -1169,6 +1248,8 @@
         // access_token / api_key 若表单留空则用 ****** 占位，后端会跳过不修改
         const curVolcanoTTS = (cfg && cfg.volcano_tts) || {};
         const curChatTTS = (cfg && cfg.chat_tts) || {};
+        const curTencentTTS = (cfg && cfg.tencent_tts) || {};
+        const curAliyunTTS = (cfg && cfg.aliyun_tts) || {};
         const merged = Object.assign({}, cfg, {
           anim_defaults: {
             bg_music: { type: bgMusic.type, src: bgMusic.src || '' },
@@ -1186,6 +1267,20 @@
             enabled: provider === 'chat',
             api_url: (document.getElementById('cfg-chat-url') || {}).value || curChatTTS.api_url || '',
             voice: (document.getElementById('cfg-chat-voice') || {}).value || curChatTTS.voice || '',
+          },
+          tencent_tts: {
+            enabled: provider === 'tencent',
+            secret_id: (document.getElementById('cfg-tencent-secretid') || {}).value || curTencentTTS.secret_id || '',
+            secret_key: (document.getElementById('cfg-tencent-secretkey') || {}).value || '******',
+            region: (document.getElementById('cfg-tencent-region') || {}).value || curTencentTTS.region || '',
+            voice: (document.getElementById('cfg-tencent-voice') || {}).value || curTencentTTS.voice || '',
+          },
+          aliyun_tts: {
+            enabled: provider === 'aliyun',
+            api_key: (document.getElementById('cfg-aliyun-key') || {}).value || '******',
+            model: (document.getElementById('cfg-aliyun-model') || {}).value || curAliyunTTS.model || '',
+            voice: (document.getElementById('cfg-aliyun-voice') || {}).value || curAliyunTTS.voice || '',
+            api_url: (document.getElementById('cfg-aliyun-url') || {}).value || curAliyunTTS.api_url || '',
           },
         });
         await global.API.updateConfig(merged);

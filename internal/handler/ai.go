@@ -54,8 +54,9 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request, _ router.Params
 	}
 
 	cfg := loadConfig(h.repo)
-	if !cfg.VolcanoLLM.Enabled || cfg.VolcanoLLM.APIKey == "" {
-		writeError(w, http.StatusBadRequest, "AI 未启用，请在设置中配置火山引擎大模型接口信息")
+	llm := activeLLM(cfg)
+	if llm == nil {
+		writeError(w, http.StatusBadRequest, "AI 未启用，请在设置中配置大模型接口信息")
 		return
 	}
 
@@ -68,8 +69,8 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request, _ router.Params
 		maxTokens = 8192
 	}
 
-	// 调用火山引擎 Ark API（OpenAI 兼容格式）
-	content, err := h.callVolcanoLLM(&cfg.VolcanoLLM, systemPrompt, req.Prompt, maxTokens)
+	// 调用大模型接口（OpenAI 兼容格式）
+	content, err := h.callLLM(llm, systemPrompt, req.Prompt, maxTokens)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "AI 调用失败: "+err.Error())
 		return
@@ -85,55 +86,69 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request, _ router.Params
 }
 
 // Test 测试大模型配置是否正确
-// POST /api/ai/test  body: {"api_key":"...", "model":"...", "api_url":"..."}
+// POST /api/ai/test  body: {"provider":"volcano|hunyuan|qwen|openai", "api_key":"...", "model":"...", "api_url":"..."}
 // 字段留空或为 "******" 时使用已保存配置，便于在不重新输入密钥的情况下测试
 func (h *AIHandler) Test(w http.ResponseWriter, r *http.Request, _ router.Params) {
 	var req struct {
-		APIKey string `json:"api_key"`
-		Model  string `json:"model"`
-		APIURL string `json:"api_url"`
+		Provider string `json:"provider"`
+		APIKey   string `json:"api_key"`
+		Model    string `json:"model"`
+		APIURL   string `json:"api_url"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid body: "+err.Error())
 		return
 	}
 
+	provider := strings.ToLower(strings.TrimSpace(req.Provider))
+	if provider == "" {
+		provider = "volcano"
+	}
+	if !isKnownLLMProvider(provider) {
+		writeError(w, http.StatusBadRequest, "未知的大模型 provider: "+req.Provider)
+		return
+	}
+
 	cfg := loadConfig(h.repo)
+	savedKey, savedModel, savedURL := savedLLM(cfg, provider)
 
 	// 解析 API Key：留空或 ****** 表示沿用已保存配置
 	apiKey := strings.TrimSpace(req.APIKey)
 	if apiKey == "" || apiKey == "******" {
-		apiKey = cfg.VolcanoLLM.APIKey
+		apiKey = savedKey
 	}
 	if apiKey == "" {
 		writeError(w, http.StatusBadRequest, "API Key 未配置")
 		return
 	}
 
-	// 解析模型 ID
+	// 解析模型 ID（留空时使用已保存配置或各服务商默认模型）
+	defaultBase, defaultModel := providerDefaults(provider)
 	model := strings.TrimSpace(req.Model)
 	if model == "" {
-		model = cfg.VolcanoLLM.Model
+		model = savedModel
 	}
 	if model == "" {
-		model = "doubao-pro-32k"
+		model = defaultModel
 	}
 
 	// 解析 API URL
 	apiURL := strings.TrimSpace(req.APIURL)
 	if apiURL == "" {
-		apiURL = cfg.VolcanoLLM.APIURL
+		apiURL = savedURL
 	}
 
-	testCfg := &config.VolcanoLLM{
-		Enabled: true,
-		APIKey:  apiKey,
-		Model:   model,
-		APIURL:  apiURL,
+	testCfg := &llmProviderConfig{
+		Provider:     provider,
+		APIKey:       apiKey,
+		Model:        model,
+		APIURL:       apiURL,
+		DefaultBase:  defaultBase,
+		DefaultModel: defaultModel,
 	}
 
 	// 发送一个简短测试请求
-	content, err := h.callVolcanoLLM(testCfg,
+	content, err := h.callLLM(testCfg,
 		"你是配置测试助手，请直接回复：配置测试成功。",
 		"测试", 256)
 	if err != nil {
@@ -221,13 +236,90 @@ func (h *AIHandler) buildSystemPrompt(mode, context string) string {
 	}
 }
 
-// callVolcanoLLM 调用火山引擎 Ark API（OpenAI 兼容）
+// llmProviderConfig 统一的大模型调用参数（各服务商均使用 OpenAI 兼容接口）
+type llmProviderConfig struct {
+	Provider     string // volcano / hunyuan / qwen / openai
+	APIKey       string
+	Model        string
+	APIURL       string
+	DefaultBase  string
+	DefaultModel string
+}
+
+func isKnownLLMProvider(provider string) bool {
+	switch provider {
+	case "volcano", "hunyuan", "qwen", "openai":
+		return true
+	}
+	return false
+}
+
+// providerDefaults 返回各服务商的默认接口地址与默认模型
+func providerDefaults(provider string) (defaultBase, defaultModel string) {
+	switch provider {
+	case "hunyuan":
+		return "https://api.hunyuan.cloud.tencent.com/v1", "hunyuan-turbos-latest"
+	case "qwen":
+		return "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-plus"
+	case "openai":
+		return "https://api.openai.com/v1", "gpt-4o-mini"
+	default:
+		return "https://ark.cn-beijing.volces.com/api/v3", "doubao-pro-32k"
+	}
+}
+
+// activeLLM 按优先级选取已启用且配置了 API Key 的大模型（火山引擎优先）
+func activeLLM(cfg *config.Config) *llmProviderConfig {
+	type candidate struct {
+		provider string
+		enabled  bool
+		apiKey   string
+		model    string
+		apiURL   string
+	}
+	candidates := []candidate{
+		{"volcano", cfg.VolcanoLLM.Enabled, cfg.VolcanoLLM.APIKey, cfg.VolcanoLLM.Model, cfg.VolcanoLLM.APIURL},
+		{"hunyuan", cfg.HunyuanLLM.Enabled, cfg.HunyuanLLM.APIKey, cfg.HunyuanLLM.Model, cfg.HunyuanLLM.APIURL},
+		{"qwen", cfg.QwenLLM.Enabled, cfg.QwenLLM.APIKey, cfg.QwenLLM.Model, cfg.QwenLLM.APIURL},
+		{"openai", cfg.OpenAILLM.Enabled, cfg.OpenAILLM.APIKey, cfg.OpenAILLM.Model, cfg.OpenAILLM.APIURL},
+	}
+	for _, c := range candidates {
+		if c.enabled && c.apiKey != "" {
+			defaultBase, defaultModel := providerDefaults(c.provider)
+			return &llmProviderConfig{
+				Provider:     c.provider,
+				APIKey:       c.apiKey,
+				Model:        c.model,
+				APIURL:       c.apiURL,
+				DefaultBase:  defaultBase,
+				DefaultModel: defaultModel,
+			}
+		}
+	}
+	return nil
+}
+
+// savedLLM 读取指定 provider 已保存的配置
+func savedLLM(cfg *config.Config, provider string) (apiKey, model, apiURL string) {
+	switch provider {
+	case "hunyuan":
+		return cfg.HunyuanLLM.APIKey, cfg.HunyuanLLM.Model, cfg.HunyuanLLM.APIURL
+	case "qwen":
+		return cfg.QwenLLM.APIKey, cfg.QwenLLM.Model, cfg.QwenLLM.APIURL
+	case "openai":
+		return cfg.OpenAILLM.APIKey, cfg.OpenAILLM.Model, cfg.OpenAILLM.APIURL
+	default:
+		return cfg.VolcanoLLM.APIKey, cfg.VolcanoLLM.Model, cfg.VolcanoLLM.APIURL
+	}
+}
+
+// callLLM 调用大模型（OpenAI 兼容格式）
 // 遇 429 限流时自动重试（指数退避），最多重试 3 次
-func (h *AIHandler) callVolcanoLLM(c *config.VolcanoLLM, systemPrompt, userPrompt string, maxTokens int) (string, error) {
-	apiURL := resolveArkChatURL(c.APIURL)
+func (h *AIHandler) callLLM(c *llmProviderConfig, systemPrompt, userPrompt string, maxTokens int) (string, error) {
+	apiURL := resolveChatURL(c.APIURL, c.DefaultBase)
 	model := c.Model
 	if model == "" {
-		model = "doubao-pro-32k"
+		model = c.DefaultModel
 	}
 
 	payload := map[string]any{
@@ -340,15 +432,14 @@ func cleanCodeFence(s string) string {
 	return strings.TrimSpace(s)
 }
 
-// resolveArkChatURL 将用户填写的 API URL 规整为完整的 chat/completions 端点。
+// resolveChatURL 将用户填写的 API URL 规整为完整的 chat/completions 端点。
 // 兼容以下常见填写方式：
-//   - 留空                        -> 默认 .../api/v3/chat/completions
-//   - .../api/v3                  -> 追加 /chat/completions
-//   - .../api/v3/                 -> 去尾斜杠后追加 /chat/completions
-//   - .../api/v3/responses        -> 去掉 /responses 后追加 /chat/completions
-//   - .../api/v3/chat/completions -> 直接使用（不再追加）
-func resolveArkChatURL(raw string) string {
-	const defaultBase = "https://ark.cn-beijing.volces.com/api/v3"
+//   - 留空                            -> 使用各服务商默认地址
+//   - .../v1                          -> 追加 /chat/completions
+//   - .../v1/                         -> 去尾斜杠后追加 /chat/completions
+//   - .../v1/responses                -> 去掉 /responses 后追加 /chat/completions
+//   - .../v1/chat/completions         -> 直接使用（不再追加）
+func resolveChatURL(raw, defaultBase string) string {
 	u := strings.TrimSpace(raw)
 	if u == "" {
 		u = defaultBase

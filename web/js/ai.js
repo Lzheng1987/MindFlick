@@ -33,7 +33,7 @@
                   <span>生成动画</span>
                 </label>
               </div>
-              <button id="ai-settings-btn" class="anim-btn-small" title="配置火山引擎大模型接口">
+              <button id="ai-settings-btn" class="anim-btn-small" title="配置大模型接口">
                 <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                 <span>设置</span>
               </button>
@@ -41,7 +41,7 @@
             <div class="ai-hint" id="ai-hint">输入主题描述，AI 将自动生成思维导图结构</div>
             <div class="ai-chat" id="ai-chat">
               <div class="ai-msg ai-msg-bot">
-                <div class="ai-msg-content">你好！我是 AI 助手。选择"生成导图"可输入主题自动创建思维导图；选择"生成动画"可基于当前脑图生成动画快照序列。点击右上角"设置"配置火山引擎大模型接口。</div>
+                <div class="ai-msg-content">你好！我是 AI 助手。选择"生成导图"可输入主题自动创建思维导图；选择"生成动画"可基于当前脑图生成动画快照序列。点击右上角"设置"配置大模型接口。</div>
               </div>
             </div>
             <div class="ai-input-area">
@@ -236,7 +236,7 @@
       }[c]));
     },
 
-    // ===== 火山引擎大模型配置弹窗 =====
+    // ===== 大模型配置弹窗 =====
     showSettingsDialog() {
       const old = document.getElementById('ai-settings-modal');
       if (old) old.remove();
@@ -247,22 +247,55 @@
       modal.innerHTML = `
         <div class="modal-card tts-config-card">
           <div class="modal-header">
-            <h2><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> 火山引擎大模型配置</h2>
+            <h2><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> 大模型配置</h2>
             <button class="modal-close" id="ai-settings-close" title="关闭"><svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
           </div>
           <div class="modal-body">
             <div class="config-section">
-              <div class="config-row">
-                <label class="config-toggle">
-                  <input type="checkbox" id="cfg-llm-enabled" />
-                  <span>启用火山引擎大模型</span>
+              <div class="config-row tts-provider-row">
+                <label class="config-radio">
+                  <input type="radio" name="llm-provider" value="none" id="llm-none" />
+                  <span>不启用</span>
+                </label>
+                <label class="config-radio">
+                  <input type="radio" name="llm-provider" value="volcano" id="llm-volcano" />
+                  <span>火山引擎方舟</span>
+                </label>
+                <label class="config-radio">
+                  <input type="radio" name="llm-provider" value="hunyuan" id="llm-hunyuan" />
+                  <span>腾讯云混元</span>
+                </label>
+                <label class="config-radio">
+                  <input type="radio" name="llm-provider" value="qwen" id="llm-qwen" />
+                  <span>阿里云百炼</span>
+                </label>
+                <label class="config-radio">
+                  <input type="radio" name="llm-provider" value="openai" id="llm-openai" />
+                  <span>OpenAI 通用接口</span>
                 </label>
               </div>
-              <div class="config-row"><label>API Key</label><input type="password" id="cfg-llm-apikey" placeholder="Bearer Token（留空不修改）" /></div>
-              <div class="config-row"><label>模型 ID</label><input type="text" id="cfg-llm-model" placeholder="如 doubao-pro-32k" /></div>
-              <div class="config-row"><label>API URL</label><input type="text" id="cfg-llm-url" placeholder="留空使用默认 https://ark.cn-beijing.volces.com/api/v3" /></div>
+              <div class="tts-fields llm-volcano-fields hidden">
+                <div class="config-row"><label>API Key</label><input type="password" id="cfg-llm-volcano-key" placeholder="输入 API Key（留空不修改）" /></div>
+                <div class="config-row"><label>模型 ID</label><input type="text" id="cfg-llm-volcano-model" placeholder="如 doubao-pro-32k" /></div>
+                <div class="config-row"><label>API URL</label><input type="text" id="cfg-llm-volcano-url" placeholder="留空使用默认 https://ark.cn-beijing.volces.com/api/v3" /></div>
+              </div>
+              <div class="tts-fields llm-hunyuan-fields hidden">
+                <div class="config-row"><label>API Key</label><input type="password" id="cfg-llm-hunyuan-key" placeholder="腾讯云混元 API Key（留空不修改）" /></div>
+                <div class="config-row"><label>模型 ID</label><input type="text" id="cfg-llm-hunyuan-model" placeholder="如 hunyuan-turbos-latest" /></div>
+                <div class="config-row"><label>API URL</label><input type="text" id="cfg-llm-hunyuan-url" placeholder="留空使用默认 https://api.hunyuan.cloud.tencent.com/v1" /></div>
+              </div>
+              <div class="tts-fields llm-qwen-fields hidden">
+                <div class="config-row"><label>API Key</label><input type="password" id="cfg-llm-qwen-key" placeholder="DashScope API Key（留空不修改）" /></div>
+                <div class="config-row"><label>模型 ID</label><input type="text" id="cfg-llm-qwen-model" placeholder="如 qwen-plus" /></div>
+                <div class="config-row"><label>API URL</label><input type="text" id="cfg-llm-qwen-url" placeholder="留空使用默认 https://dashscope.aliyuncs.com/compatible-mode/v1" /></div>
+              </div>
+              <div class="tts-fields llm-openai-fields hidden">
+                <div class="config-row"><label>API Key</label><input type="password" id="cfg-llm-openai-key" placeholder="API Key（留空不修改）" /></div>
+                <div class="config-row"><label>模型 ID</label><input type="text" id="cfg-llm-openai-model" placeholder="如 gpt-4o-mini" /></div>
+                <div class="config-row"><label>API URL</label><input type="text" id="cfg-llm-openai-url" placeholder="如 https://api.openai.com/v1" /></div>
+              </div>
             </div>
-            <div class="config-tip">火山引擎 Ark API（OpenAI 兼容格式）。</div>
+            <div class="config-tip">各服务商均使用 OpenAI 兼容的 chat/completions 接口；选中的服务商作为 AI 助手当前使用的大模型。</div>
             <div class="config-test-row">
               <button id="ai-settings-test" class="anim-btn-small" title="使用当前填写的配置发送一次测试请求">
                 <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
@@ -278,15 +311,44 @@
       `;
       document.body.appendChild(modal);
 
+      // 各服务商配置字段映射
+      const LLM_PROVIDERS = [
+        { id: 'volcano', key: 'volcano_llm' },
+        { id: 'hunyuan', key: 'hunyuan_llm' },
+        { id: 'qwen', key: 'qwen_llm' },
+        { id: 'openai', key: 'openai_llm' },
+      ];
+      const llmFieldEls = (pid) => ({
+        key: document.getElementById('cfg-llm-' + pid + '-key'),
+        model: document.getElementById('cfg-llm-' + pid + '-model'),
+        url: document.getElementById('cfg-llm-' + pid + '-url'),
+      });
+      const updateLLMFields = () => {
+        const checked = modal.querySelector('input[name="llm-provider"]:checked');
+        const val = checked ? checked.value : 'none';
+        LLM_PROVIDERS.forEach(p => {
+          modal.querySelector('.llm-' + p.id + '-fields').classList.toggle('hidden', val !== p.id);
+        });
+      };
+      modal.querySelectorAll('input[name="llm-provider"]').forEach(r => { r.onchange = updateLLMFields; });
+
       // 加载当前配置
       global.API.getConfig().then((cfg) => {
-        const llm = (cfg && cfg.volcano_llm) || {};
-        document.getElementById('cfg-llm-enabled').checked = !!llm.enabled;
-        document.getElementById('cfg-llm-model').value = llm.model || '';
-        document.getElementById('cfg-llm-url').value = llm.api_url || '';
-        const keyInput = document.getElementById('cfg-llm-apikey');
-        const hasKey = !!llm.api_key;
-        keyInput.placeholder = hasKey ? '已设置（******），留空不修改' : '输入 API Key';
+        let active = 'none';
+        LLM_PROVIDERS.forEach(p => {
+          const c = (cfg && cfg[p.key]) || {};
+          const els = llmFieldEls(p.id);
+          if (els.key) {
+            els.key.value = '';
+            els.key.placeholder = c.api_key ? '已设置（******），留空不修改' : els.key.placeholder;
+          }
+          if (els.model) els.model.value = c.model || '';
+          if (els.url) els.url.value = c.api_url || '';
+          if (active === 'none' && c.enabled) active = p.id;
+        });
+        const radio = modal.querySelector('input[name="llm-provider"][value="' + active + '"]');
+        if (radio) radio.checked = true;
+        updateLLMFields();
       }).catch((e) => {
         if (global.App && global.App.toast) global.App.toast('加载配置失败: ' + e.message, 'error');
       });
@@ -299,14 +361,18 @@
           // GET-merge-PUT：以后端当前配置为基准，仅覆盖 LLM 表单字段
           // 避免部分 PUT 把 TTS/AnimDefaults 等其他配置清空
           const cfg = await global.API.getConfig();
-          const curLLM = (cfg && cfg.volcano_llm) || {};
-          const merged = Object.assign({}, cfg, {
-            volcano_llm: {
-              enabled: document.getElementById('cfg-llm-enabled').checked,
-              api_key: document.getElementById('cfg-llm-apikey').value || '******',
-              model: document.getElementById('cfg-llm-model').value || curLLM.model || '',
-              api_url: document.getElementById('cfg-llm-url').value || curLLM.api_url || '',
-            },
+          const checked = modal.querySelector('input[name="llm-provider"]:checked');
+          const provider = checked ? checked.value : 'none';
+          const merged = Object.assign({}, cfg);
+          LLM_PROVIDERS.forEach(p => {
+            const cur = (cfg && cfg[p.key]) || {};
+            const els = llmFieldEls(p.id);
+            merged[p.key] = {
+              enabled: provider === p.id,
+              api_key: (els.key && els.key.value) || '******',
+              model: (els.model && els.model.value) || cur.model || '',
+              api_url: (els.url && els.url.value) || cur.api_url || '',
+            };
           });
           await global.API.updateConfig(merged);
           if (global.App && global.App.toast) global.App.toast('大模型配置已保存', 'success');
@@ -320,10 +386,19 @@
       document.getElementById('ai-settings-test').onclick = async () => {
         const resultEl = document.getElementById('ai-test-result');
         const testBtn = document.getElementById('ai-settings-test');
+        const checked = modal.querySelector('input[name="llm-provider"]:checked');
+        const provider = checked ? checked.value : 'none';
+        if (provider === 'none') {
+          resultEl.className = 'config-test-result error';
+          resultEl.textContent = '请先选择一个大模型服务商';
+          return;
+        }
+        const els = llmFieldEls(provider);
         const data = {
-          api_key: document.getElementById('cfg-llm-apikey').value,
-          model: document.getElementById('cfg-llm-model').value,
-          api_url: document.getElementById('cfg-llm-url').value,
+          provider,
+          api_key: (els.key && els.key.value) || '',
+          model: (els.model && els.model.value) || '',
+          api_url: (els.url && els.url.value) || '',
         };
         testBtn.classList.add('disabled');
         resultEl.className = 'config-test-result testing';
