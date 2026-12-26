@@ -40,6 +40,8 @@
         );
         this.map.onChange(() => { this.dirty = true; this.updateTitle(); });
         this.map.onContextMenu = (x, y, nodeId) => this.showNodeMenu(x, y, nodeId);
+        this.map.onSelect = (id) => this.updateMobileActions(id);
+        this.map.onBlankTap = () => this.closePanels();
         this._initialized = true;
       }
       // 每次进入（含切换用户）都重置状态，确保数据隔离
@@ -64,6 +66,7 @@
         // 互斥：打开列表时关闭动画面板
         $('anim-panel').classList.add('hidden');
         sb.classList.toggle('hidden', !wasHidden);
+        this._syncPanelBackdrop();
       };
       $('btn-new').onclick = () => this.newMap();
       $('btn-save').onclick = () => this.save();
@@ -76,6 +79,7 @@
         $('sidebar').classList.add('hidden');
         ap.classList.toggle('hidden', !wasHidden);
         if (!ap.classList.contains('hidden')) AnimationPanel.render();
+        this._syncPanelBackdrop();
       };
       $('btn-import').onclick = () => $('file-input').click();
       $('file-input').onchange = (e) => this.importJSON(e.target.files[0]);
@@ -94,6 +98,18 @@
         if (e.target.id === 'mcp-modal') this.hideMCPHelp();
       });
       $('btn-ai').onclick = () => AIAssistant.show();
+      // 移动端：侧栏遮罩点击关闭
+      const backdrop = $('panel-backdrop');
+      if (backdrop) backdrop.onclick = () => this.closePanels();
+      // 移动端：底部节点操作栏
+      const actions = $('mobile-actions');
+      if (actions) {
+        actions.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-act]');
+          if (!btn || btn.classList.contains('disabled')) return;
+          this.handleNodeAction(btn.dataset.act);
+        });
+      }
       $('map-title').oninput = (e) => {
         if (this.map && this.map.root) {
           this.map.root.topic = e.target.value;
@@ -107,6 +123,67 @@
       const titleInput = document.getElementById('map-title');
       if (this.map && this.map.root) {
         titleInput.value = this.map.root.topic;
+      }
+    },
+
+    // ===== 移动端：面板与节点操作栏 =====
+    closePanels() {
+      const sb = document.getElementById('sidebar');
+      const ap = document.getElementById('anim-panel');
+      if (sb) sb.classList.add('hidden');
+      if (ap) ap.classList.add('hidden');
+      this._syncPanelBackdrop();
+    },
+
+    _syncPanelBackdrop() {
+      const sb = document.getElementById('sidebar');
+      const ap = document.getElementById('anim-panel');
+      const open = !!((sb && !sb.classList.contains('hidden')) ||
+        (ap && !ap.classList.contains('hidden')));
+      const pb = document.getElementById('panel-backdrop');
+      if (pb) pb.classList.toggle('hidden', !open);
+      const appView = document.getElementById('app-view');
+      if (appView) appView.classList.toggle('panel-open', open);
+    },
+
+    updateMobileActions(id) {
+      const bar = document.getElementById('mobile-actions');
+      if (!bar || !this.map) return;
+      const found = id ? this.map.findNode(id) : null;
+      if (!found) {
+        bar.classList.add('hidden');
+        return;
+      }
+      bar.classList.remove('hidden');
+      const isRoot = found.node === this.map.root;
+      const sib = bar.querySelector('[data-act="addSibling"]');
+      const del = bar.querySelector('[data-act="delete"]');
+      if (sib) sib.classList.toggle('disabled', isRoot);
+      if (del) del.classList.toggle('disabled', isRoot);
+    },
+
+    handleNodeAction(act) {
+      const map = this.map;
+      if (!map || !map.selectedId) return;
+      const id = map.selectedId;
+      switch (act) {
+        case 'addChild':
+          map.addChild(id);
+          map.startEdit(map.selectedId);
+          break;
+        case 'addSibling':
+          if (map.addSibling(id)) map.startEdit(map.selectedId);
+          else this.toast('根节点不能添加兄弟节点', 'error');
+          break;
+        case 'edit':
+          map.startEdit(id);
+          break;
+        case 'delete':
+          if (!map.remove(id)) this.toast('根节点不能删除', 'error');
+          break;
+        case 'more':
+          this.showNodeMenu(0, 0, id);
+          break;
       }
     },
 
@@ -125,7 +202,13 @@
             <span class="map-name" title="${escapeHtml(m.title)}">${escapeHtml(m.title)}</span>
             <span class="map-del" title="删除">${ICON.cancel}</span>`;
           // 点击整个 li 切换脑图（删除按钮阻止冒泡）
-          li.onclick = () => this.openMap(m.id);
+          li.onclick = () => {
+            this.openMap(m.id);
+            // 小屏上选择后自动收起列表抽屉
+            if (window.matchMedia && window.matchMedia('(max-width: 768px)').matches) {
+              this.closePanels();
+            }
+          };
           li.querySelector('.map-del').onclick = async (e) => {
             e.stopPropagation();
             if (confirm('确认删除「' + m.title + '」？')) {

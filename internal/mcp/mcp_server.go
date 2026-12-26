@@ -1,5 +1,5 @@
 // Package mcp 提供 Model Context Protocol (SSE) 服务器，
-// 使 WorkBuddy、豆包、千问等 AI 助手能够通过 MCP 工具调用本应用：
+// 使支持 MCP 的 AI 助手或客户端能够通过 MCP 工具调用本应用：
 // 创建/查询/管理思维导图、用大模型一键生成导图与动画快照，并生成视频导出任务 URL。
 package mcp
 
@@ -36,7 +36,7 @@ func NewSSEHandler() (http.Handler, error) {
 }
 
 // ServeStdio 以 stdio 模式运行 MCP 服务器（JSON-RPC 走 stdin/stdout）。
-// 供本地客户端（如 Claude Desktop、Cline、WorkBuddy 等）以「命令方式」接入：
+// 供本地 MCP 客户端以「命令方式」接入：
 //   命令: MindFlick.exe   参数: -mcp-stdio
 // 阻塞直到 stdin 关闭或收到终止信号。
 func ServeStdio() error {

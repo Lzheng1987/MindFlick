@@ -4,6 +4,31 @@
   'use strict';
 
   let menuEl = null;
+  let backdropEl = null;
+  let shownAt = 0;
+
+  // 触屏/小屏设备：菜单改为底部抽屉
+  function isMobile() {
+    return !!(window.matchMedia &&
+      window.matchMedia('(max-width: 768px), (pointer: coarse)').matches);
+  }
+
+  function ensureBackdrop() {
+    if (backdropEl) return backdropEl;
+    backdropEl = document.createElement('div');
+    backdropEl.className = 'cm-backdrop hidden';
+    backdropEl.addEventListener('click', () => {
+      // 忽略长按弹出瞬间可能产生的合成点击
+      if (Date.now() - shownAt < 400) return;
+      hide();
+    });
+    backdropEl.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      hide();
+    }, { passive: false });
+    document.body.appendChild(backdropEl);
+    return backdropEl;
+  }
 
   function ensureEl() {
     if (menuEl) return menuEl;
@@ -12,8 +37,12 @@
     document.body.appendChild(menuEl);
     // 点击外部关闭
     document.addEventListener('mousedown', (e) => {
-      if (menuEl && !menuEl.contains(e.target)) hide();
+      if (menuEl && !menuEl.contains(e.target) && e.target !== backdropEl) hide();
     });
+    document.addEventListener('touchstart', (e) => {
+      if (!menuEl || menuEl.classList.contains('hidden')) return;
+      if (!menuEl.contains(e.target) && e.target !== backdropEl) hide();
+    }, { passive: true });
     document.addEventListener('contextmenu', (e) => {
       // 在菜单上右键不重复触发
       if (menuEl && menuEl.contains(e.target)) e.preventDefault();
@@ -30,7 +59,17 @@
    */
   function show(x, y, items, onClick) {
     const el = ensureEl();
+    const mobile = isMobile();
+    shownAt = Date.now();
     el.innerHTML = '';
+    el.classList.toggle('cm-mobile', mobile);
+    // 移动端：显示底部遮罩
+    if (mobile) {
+      const bd = ensureBackdrop();
+      bd.classList.remove('hidden');
+    } else if (backdropEl) {
+      backdropEl.classList.add('hidden');
+    }
     items.forEach(item => {
       if (item.type === 'sep') {
         const sep = document.createElement('div');
@@ -74,6 +113,15 @@
           sub.appendChild(r);
         });
         row.appendChild(sub);
+        // 移动端无 hover：点击父项展开/收起子菜单
+        if (mobile && !item.disabled) {
+          row.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const wasOpen = row.classList.contains('open');
+            el.querySelectorAll('.cm-item.open').forEach(r => r.classList.remove('open'));
+            row.classList.toggle('open', !wasOpen);
+          });
+        }
       } else if (!item.disabled) {
         row.addEventListener('click', () => {
           hide();
@@ -83,6 +131,12 @@
       el.appendChild(row);
     });
     el.classList.remove('hidden');
+    if (mobile) {
+      // 底部抽屉由 CSS 定位
+      el.style.left = '';
+      el.style.top = '';
+      return;
+    }
     // 边界处理
     const rect = el.getBoundingClientRect();
     const vw = window.innerWidth, vh = window.innerHeight;
@@ -94,7 +148,11 @@
   }
 
   function hide() {
-    if (menuEl) menuEl.classList.add('hidden');
+    if (menuEl) {
+      menuEl.classList.add('hidden');
+      menuEl.classList.remove('cm-mobile');
+    }
+    if (backdropEl) backdropEl.classList.add('hidden');
   }
 
   function escapeHtml(s) {

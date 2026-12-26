@@ -7,6 +7,8 @@
   const V_GAP = 48;     // 兄弟纵向间距
   const NODE_H = 32;    // 节点默认高度
   const NODE_PAD_X = 12;// 文本左右内边距
+  const MIN_SCALE = 0.08;// 最小缩放（小屏适应大图时允许更小）
+  const MAX_SCALE = 3;   // 最大缩放
 
   /**
    * MindMap 类：负责布局、渲染与交互
@@ -35,8 +37,18 @@
 
       // 右键菜单回调（由外部 app.js 注入）
       this.onContextMenu = null;
+      // 选中变化 / 点击空白画布回调（供移动端操作栏与面板使用）
+      this.onSelect = null;
+      this.onBlankTap = null;
+
+      // 触摸手势状态
+      this._touchState = null;
+      this._longPressTimer = null;
+      this._lastTap = { id: null, time: 0 };
+      this._suppressCtxUntil = 0;
 
       this._bindPanZoom();
+      this._bindTouch();
       this._bindEditor();
       this._bindKeyboard();
       this._bindGlobalDrag();
@@ -189,6 +201,7 @@
       this._nodeMap.forEach((info) => this._renderNode(info));
 
       this.applyTransform();
+      if (this.onSelect) this.onSelect(this.selectedId);
     }
 
     _renderLinks(node) {
@@ -282,6 +295,13 @@
       // 位于节点右侧中部
       const cx = width + 6;
       const cy = height / 2;
+      // 扩大触摸热区（视觉不可见）
+      const hit = document.createElementNS(SVG_NS, 'circle');
+      hit.setAttribute('cx', cx);
+      hit.setAttribute('cy', cy);
+      hit.setAttribute('r', 14);
+      hit.setAttribute('class', 'node-toggle-hit');
+      tg.appendChild(hit);
       const circle = document.createElementNS(SVG_NS, 'circle');
       circle.setAttribute('cx', cx);
       circle.setAttribute('cy', cy);
@@ -337,6 +357,7 @@
       g.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (Date.now() < this._suppressCtxUntil) return; // 触摸长按已由手势处理
         this.select(node.id);
         if (this.onContextMenu) {
           this.onContextMenu(e.clientX, e.clientY, node.id);
@@ -350,6 +371,12 @@
       this.nodesLayer.querySelectorAll('.node-group').forEach(g => {
         g.classList.toggle('node-selected', g.dataset.id === id);
       });
+      if (this.onSelect) this.onSelect(id);
+    }
+
+    // 是否触屏设备（粗指针）
+    _isCoarse() {
+      return !!(global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
     }
 
     startEdit(id) {
@@ -361,8 +388,17 @@
       editor.value = info.node.topic || '';
       editor.classList.remove('hidden');
       const svgRect = this.svg.getBoundingClientRect();
-      const screenX = svgRect.left + (info.x - info.width / 2) * this.scale + this.tx;
-      const screenY = svgRect.top + (info.y - info.height / 2) * this.scale + this.ty;
+      // 触屏设备：把编辑节点移到画布上半部，避免被软键盘遮挡
+      if (this._isCoarse()) {
+        this.tx = svgRect.width / 2 - info.x * this.scale;
+        this.ty = svgRect.height * 0.32 - info.y * this.scale;
+        this.applyTransform();
+      }
+      // 编辑器相对于画布容器定位
+      const wrapEl = editor.offsetParent || this.svg;
+      const wrapRect = wrapEl.getBoundingClientRect();
+      const screenX = svgRect.left - wrapRect.left + (info.x - info.width / 2) * this.scale + this.tx;
+      const screenY = svgRect.top - wrapRect.top + (info.y - info.height / 2) * this.scale + this.ty;
       editor.style.left = screenX + 'px';
       editor.style.top = screenY + 'px';
       editor.style.width = (info.width * this.scale) + 'px';
@@ -796,13 +832,14 @@
         minY = Math.min(minY, info.y - info.height / 2);
         maxY = Math.max(maxY, info.y + info.height / 2);
       });
-      const padding = 100;
+      const svgRect = this.svg.getBoundingClientRect();
+      const isSmall = svgRect.width < 640 || svgRect.height < 480;
+      const padding = isSmall ? 36 : 100;
       const w = maxX - minX + padding * 2;
       const h = maxY - minY + padding * 2;
-      const svgRect = this.svg.getBoundingClientRect();
       // 最大缩放 1.0，避免小型导图被过度放大导致节点拥挤
       const scale = Math.min(svgRect.width / w, svgRect.height / h, 1.0);
-      this.scale = Math.max(0.3, scale);
+      this.scale = Math.max(MIN_SCALE, scale);
       this.tx = svgRect.width / 2 - (minX + maxX) / 2 * this.scale;
       this.ty = svgRect.height / 2 - (minY + maxY) / 2 * this.scale;
       this.applyTransform();
@@ -813,7 +850,7 @@
     centerOnNode(nodeId, scale) {
       const svgRect = this.svg.getBoundingClientRect();
       if (scale != null) {
-        this.scale = Math.max(0.2, Math.min(3, scale));
+        this.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
       }
       if (nodeId) {
         const info = this._nodeMap.get(nodeId);
@@ -834,7 +871,7 @@
       const cx = svgRect.width / 2, cy = svgRect.height / 2;
       const wx = (cx - this.tx) / this.scale;
       const wy = (cy - this.ty) / this.scale;
-      this.scale = Math.max(0.2, Math.min(3, this.scale * factor));
+      this.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, this.scale * factor));
       this.tx = cx - wx * this.scale;
       this.ty = cy - wy * this.scale;
       this.applyTransform();
@@ -868,7 +905,7 @@
         const mx = e.clientX - rect.left, my = e.clientY - rect.top;
         const wx = (mx - this.tx) / this.scale;
         const wy = (my - this.ty) / this.scale;
-        this.scale = Math.max(0.2, Math.min(3, this.scale * delta));
+        this.scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, this.scale * delta));
         this.tx = mx - wx * this.scale;
         this.ty = my - wy * this.scale;
         this.applyTransform();
@@ -877,11 +914,213 @@
       // 阻止默认右键菜单
       this.svg.addEventListener('contextmenu', (e) => {
         e.preventDefault();
+        if (Date.now() < this._suppressCtxUntil) return; // 触摸长按已由手势处理
         // 在空白处右键也弹出菜单（针对根节点）
         if (this.onContextMenu && this.selectedId) {
           this.onContextMenu(e.clientX, e.clientY, this.selectedId);
         }
       });
+    }
+
+    // ---------- 触摸手势：单指平移 / 双指缩放 / 节点拖拽 / 长按菜单 / 双击编辑 ----------
+    _bindTouch() {
+      const svg = this.svg;
+
+      svg.addEventListener('touchstart', (e) => {
+        this._suppressCtxUntil = Date.now() + 1000;
+        const touches = e.touches;
+        // 点击画布时先提交正在编辑的文本（preventDefault 会阻止自动失焦）
+        if (this._editingId) this.endEdit(true);
+
+        if (touches.length === 1) {
+          this._clearLongPress();
+          const t = touches[0];
+          const target = e.target;
+          const toggleEl = target.closest ? target.closest('.node-toggle') : null;
+          const nodeEl = target.closest ? target.closest('.node-group') : null;
+
+          if (toggleEl) {
+            const g = toggleEl.closest('.node-group');
+            this._touchState = {
+              mode: 'toggle', id: g && g.dataset.id,
+              startX: t.clientX, startY: t.clientY,
+            };
+          } else if (nodeEl) {
+            const id = nodeEl.dataset.id;
+            const info = this._nodeMap.get(id);
+            this.select(id);
+            this._touchState = {
+              mode: 'node-pending', id,
+              startX: t.clientX, startY: t.clientY,
+              origX: info ? info.x : 0, origY: info ? info.y : 0,
+              moved: false,
+            };
+            // 长按弹出操作菜单
+            const sx = t.clientX, sy = t.clientY;
+            this._longPressTimer = setTimeout(() => {
+              this._longPressTimer = null;
+              const ts = this._touchState;
+              if (!ts || ts.mode !== 'node-pending' || ts.moved) return;
+              ts.mode = 'menu';
+              this.select(id);
+              try { if (navigator.vibrate) navigator.vibrate(15); } catch (_) {}
+              if (this.onContextMenu) this.onContextMenu(sx, sy, id);
+            }, 500);
+          } else {
+            // 空白区域：平移画布
+            this.endEdit(false);
+            this.select(null);
+            if (this.onBlankTap) this.onBlankTap();
+            this._touchState = {
+              mode: 'pan', lastX: t.clientX, lastY: t.clientY,
+              startX: t.clientX, startY: t.clientY,
+            };
+            svg.classList.add('grabbing');
+          }
+        } else if (touches.length === 2) {
+          this._clearLongPress();
+          const ts = this._touchState;
+          if (ts && ts.mode === 'node-drag') {
+            const g = this.nodesLayer.querySelector(`[data-id="${ts.id}"]`);
+            if (g) g.classList.remove('dragging');
+            this._emitChange();
+          }
+          const a = touches[0], b = touches[1];
+          const midX = (a.clientX + b.clientX) / 2;
+          const midY = (a.clientY + b.clientY) / 2;
+          const rect = svg.getBoundingClientRect();
+          const mx = midX - rect.left, my = midY - rect.top;
+          const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
+          this._touchState = {
+            mode: 'pinch',
+            startDist: dist,
+            startScale: this.scale,
+            worldX: (mx - this.tx) / this.scale,
+            worldY: (my - this.ty) / this.scale,
+          };
+          if (this.onBlankTap) this.onBlankTap();
+        }
+        e.preventDefault();
+      }, { passive: false });
+
+      svg.addEventListener('touchmove', (e) => {
+        const ts = this._touchState;
+        if (!ts) return;
+        e.preventDefault();
+
+        if (ts.mode === 'pinch') {
+          if (e.touches.length < 2) return;
+          const a = e.touches[0], b = e.touches[1];
+          const dist = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
+          const midX = (a.clientX + b.clientX) / 2;
+          const midY = (a.clientY + b.clientY) / 2;
+          const rect = svg.getBoundingClientRect();
+          const mx = midX - rect.left, my = midY - rect.top;
+          const newScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, ts.startScale * (dist / ts.startDist)));
+          this.scale = newScale;
+          this.tx = mx - ts.worldX * newScale;
+          this.ty = my - ts.worldY * newScale;
+          this.applyTransform();
+          return;
+        }
+        if (ts.mode === 'menu' || ts.mode === 'toggle') return;
+
+        const t = e.touches[0];
+        if (!t) return;
+        if (ts.mode === 'pan') {
+          this.tx += t.clientX - ts.lastX;
+          this.ty += t.clientY - ts.lastY;
+          ts.lastX = t.clientX; ts.lastY = t.clientY;
+          this.applyTransform();
+          return;
+        }
+        // 节点：待定 -> 拖拽
+        const dx = t.clientX - ts.startX;
+        const dy = t.clientY - ts.startY;
+        if (ts.mode === 'node-pending') {
+          if (Math.abs(dx) + Math.abs(dy) > 8) {
+            ts.mode = 'node-drag';
+            ts.moved = true;
+            this._clearLongPress();
+            const g = this.nodesLayer.querySelector(`[data-id="${ts.id}"]`);
+            if (g) g.classList.add('dragging');
+          }
+        }
+        if (ts.mode === 'node-drag') {
+          const found = this.findNode(ts.id);
+          if (found) {
+            found.node.fx = ts.origX + dx / this.scale;
+            found.node.fy = ts.origY + dy / this.scale;
+            this._updateNodePosition(ts.id);
+          }
+        }
+      }, { passive: false });
+
+      const endTouch = (e) => {
+        const ts = this._touchState;
+        if (!ts) return;
+        this._clearLongPress();
+
+        if (e.type === 'touchcancel') {
+          if (ts.mode === 'node-drag') {
+            const g = this.nodesLayer.querySelector(`[data-id="${ts.id}"]`);
+            if (g) g.classList.remove('dragging');
+            this._emitChange();
+          }
+          svg.classList.remove('grabbing');
+          this._touchState = null;
+          return;
+        }
+        // 还有手指在屏：双指变单指时转为平移
+        if (e.touches.length > 0) {
+          if (ts.mode === 'pinch') {
+            const t = e.touches[0];
+            this._touchState = {
+              mode: 'pan', lastX: t.clientX, lastY: t.clientY,
+              startX: t.clientX, startY: t.clientY,
+            };
+          }
+          return;
+        }
+
+        svg.classList.remove('grabbing');
+        this._touchState = null;
+        const t = e.changedTouches && e.changedTouches[0];
+
+        if (ts.mode === 'toggle') {
+          if (t && Math.hypot(t.clientX - ts.startX, t.clientY - ts.startY) < 12) {
+            this.toggleCollapse(ts.id);
+          }
+          return;
+        }
+        if (ts.mode === 'node-drag') {
+          const g = this.nodesLayer.querySelector(`[data-id="${ts.id}"]`);
+          if (g) g.classList.remove('dragging');
+          this._emitChange();
+          return;
+        }
+        if (ts.mode === 'node-pending') {
+          if (!t) return;
+          if (Math.hypot(t.clientX - ts.startX, t.clientY - ts.startY) > 10) return;
+          // 轻点：双击进入编辑
+          const now = Date.now();
+          if (this._lastTap.id === ts.id && now - this._lastTap.time < 350) {
+            this._lastTap = { id: null, time: 0 };
+            this.startEdit(ts.id);
+          } else {
+            this._lastTap = { id: ts.id, time: now };
+          }
+        }
+      };
+      svg.addEventListener('touchend', endTouch, { passive: false });
+      svg.addEventListener('touchcancel', endTouch, { passive: false });
+    }
+
+    _clearLongPress() {
+      if (this._longPressTimer) {
+        clearTimeout(this._longPressTimer);
+        this._longPressTimer = null;
+      }
     }
 
     _bindEditor() {

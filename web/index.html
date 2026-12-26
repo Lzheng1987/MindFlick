@@ -2,9 +2,11 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#ffffff" />
   <title>脑图 - 思维导图工具</title>
-  <link rel="stylesheet" href="/static/css/style.css?v=55" />
+  <link rel="stylesheet" href="/static/css/style.css?v=57" />
 </head>
 <body>
   <!-- 主应用 -->
@@ -29,9 +31,12 @@
         <button id="btn-zoom-in" title="放大"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg><span>放大</span></button>
         <button id="btn-zoom-out" title="缩小"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg><span>缩小</span></button>
         <button id="btn-help" title="操作说明"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>说明</span></button>
-        <button id="btn-mcp" title="MCP 接入说明：供 WorkBuddy / 豆包 / 千问等 AI 助手调用"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M13 5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1z"/><path d="M4 14a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M13 14a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1z"/></svg><span>MCP</span></button>
+        <button id="btn-mcp" title="MCP 接入说明：供支持 MCP 的 AI 助手或客户端调用"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M13 5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1z"/><path d="M4 14a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M13 14a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1z"/></svg><span>MCP</span></button>
       </div>
     </header>
+
+    <!-- 移动端侧栏/动画面板遮罩 -->
+    <div id="panel-backdrop" class="panel-backdrop hidden"></div>
 
     <!-- 侧边栏：脑图列表 -->
     <aside id="sidebar" class="sidebar hidden">
@@ -58,6 +63,15 @@
       <input id="node-editor" class="node-editor hidden" />
     </main>
 
+    <!-- 移动端节点操作栏（仅小屏/触屏显示） -->
+    <div id="mobile-actions" class="mobile-actions hidden" aria-label="节点操作">
+      <button type="button" data-act="addChild"><svg class="ico" viewBox="0 0 24 24"><polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg><span>子节点</span></button>
+      <button type="button" data-act="addSibling"><svg class="ico" viewBox="0 0 24 24"><polyline points="9 10 4 15 9 20"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg><span>兄弟</span></button>
+      <button type="button" data-act="edit"><svg class="ico" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg><span>编辑</span></button>
+      <button type="button" data-act="delete"><svg class="ico" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>删除</span></button>
+      <button type="button" data-act="more"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg><span>更多</span></button>
+    </div>
+
     <!-- 操作说明弹窗 -->
     <div id="help-modal" class="modal hidden">
       <div class="modal-card">
@@ -66,7 +80,18 @@
           <button id="btn-help-close" class="modal-close" title="关闭"><svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         </div>
         <div class="modal-body">
-          <div class="help-section">
+          <div class="help-section touch-help">
+            <h3><svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><line x1="12" y1="7" x2="12" y2="11"/></svg> 触屏操作</h3>
+            <table class="help-table">
+              <tr><td>单指拖动空白</td><td>平移画布</td></tr>
+              <tr><td>双指捏合</td><td>缩放画布</td></tr>
+              <tr><td>点击节点</td><td>选中节点（底部出现操作栏）</td></tr>
+              <tr><td>双击节点</td><td>编辑节点文本</td></tr>
+              <tr><td>长按节点</td><td>弹出操作菜单</td></tr>
+              <tr><td>拖动节点</td><td>自由定位（不影响子节点）</td></tr>
+            </table>
+          </div>
+          <div class="help-section desktop-help">
             <h3><svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg> 快捷键</h3>
             <table class="help-table">
               <tr><td><kbd>Tab</kbd></td><td>添加子节点</td></tr>
@@ -78,7 +103,7 @@
               <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>保存脑图</td></tr>
             </table>
           </div>
-          <div class="help-section">
+          <div class="help-section desktop-help">
             <h3><svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><line x1="12" y1="7" x2="12" y2="11"/></svg> 鼠标操作</h3>
             <table class="help-table">
               <tr><td>单击节点</td><td>选中节点</td></tr>
@@ -114,15 +139,15 @@
         <div class="modal-body mcp-body">
           <div class="help-section">
             <h3>什么是 MCP？</h3>
-            <p class="mcp-intro">本应用内置了 MCP（Model Context Protocol）服务。WorkBuddy、豆包、千问、Claude Desktop、Cline 等支持 MCP 的 AI 助手接入后，可以直接帮你<b>创建思维导图、生成导图动画、导出视频</b>，内容会自动保存到本应用中，与 Web 界面同步。</p>
+            <p class="mcp-intro">本应用内置了 MCP（Model Context Protocol）服务。支持 MCP 的 AI 助手或客户端接入后，可以直接帮你<b>创建思维导图、生成导图动画、导出视频</b>，内容会自动保存到本应用中，与 Web 界面同步。</p>
           </div>
 
           <div class="help-section">
             <h3>接入方式一：SSE 远程接入（云端 AI 助手）</h3>
-            <p class="mcp-intro">适用于 WorkBuddy、豆包、千问等远程/云端助手。<b>服务地址</b>（需保持本应用处于运行状态）：</p>
+            <p class="mcp-intro">适用于支持 SSE 的远程 / 云端 AI 助手或客户端。<b>服务地址</b>（需保持本应用处于运行状态）：</p>
             <div class="mcp-code">http://localhost:10007/mcp/sse</div>
             <p class="mcp-tip">端口与本应用启动地址一致，改端口请同步修改。无需鉴权 Token。</p>
-            <p class="mcp-intro" style="margin-top:10px;"><b>WorkBuddy 配置示例</b>（在 MCP 服务配置中添加）：</p>
+            <p class="mcp-intro" style="margin-top:10px;"><b>SSE 配置示例</b>（在 MCP 服务配置中添加）：</p>
             <pre class="mcp-pre">{
   "mcpServers": {
     "mindflick": {
@@ -131,12 +156,12 @@
     }
   }
 }</pre>
-            <p class="mcp-intro" style="margin-top:10px;"><b>豆包 / 千问</b>：在其「MCP 服务器 / 添加服务」中添加一个 <b>SSE</b> 类型的服务，URL 填写上面的地址即可；若仅支持 Streamable HTTP 类型，可将 URL 指向 http://localhost:10007/mcp</p>
+            <p class="mcp-intro" style="margin-top:10px;"><b>通用说明</b>：在客户端的 MCP 服务配置中添加一个 <b>SSE</b> 类型的服务，URL 填写上面的地址即可；若仅支持 Streamable HTTP 类型，可将 URL 指向 http://localhost:10007/mcp</p>
           </div>
 
           <div class="help-section">
             <h3>接入方式二：stdio 本地命令（桌面客户端）</h3>
-            <p class="mcp-intro">适用于 Claude Desktop、Cline 等支持 stdio（本地命令）类型的客户端，在 MCP 配置中添加命令方式服务：</p>
+            <p class="mcp-intro">适用于支持 stdio（本地命令）类型的客户端，在 MCP 配置中添加命令方式服务：</p>
             <pre class="mcp-pre">{
   "mcpServers": {
     "mindflick": {
@@ -205,12 +230,12 @@
     <input type="file" id="file-input" accept="application/json" class="hidden" />
   </div>
 
-  <script src="/static/js/api.js?v=55"></script>
-  <script src="/static/js/context-menu.js?v=55"></script>
-  <script src="/static/js/style-lib.js?v=55"></script>
-  <script src="/static/js/mindmap.js?v=55"></script>
-  <script src="/static/js/animation.js?v=55"></script>
-  <script src="/static/js/ai.js?v=55"></script>
-  <script src="/static/js/app.js?v=55"></script>
+  <script src="/static/js/api.js?v=57"></script>
+  <script src="/static/js/context-menu.js?v=57"></script>
+  <script src="/static/js/style-lib.js?v=57"></script>
+  <script src="/static/js/mindmap.js?v=57"></script>
+  <script src="/static/js/animation.js?v=57"></script>
+  <script src="/static/js/ai.js?v=57"></script>
+  <script src="/static/js/app.js?v=57"></script>
 </body>
 </html>

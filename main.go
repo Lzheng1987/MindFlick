@@ -36,7 +36,7 @@ func main() {
 	defer db.Close()
 	log.Printf("数据库已就绪: %s", *dbPath)
 
-	// MCP stdio 模式：供本地 MCP 客户端以命令方式接入（如 Claude Desktop、Cline）
+	// MCP stdio 模式：供本地 MCP 客户端以命令方式接入
 	if *mcpStdio {
 		log.Printf("MCP stdio 模式已启动，等待客户端连接...")
 		if err := mcp.ServeStdio(); err != nil {

@@ -328,9 +328,11 @@
       const toolbar = document.querySelector('.toolbar');
       const sidebar = document.getElementById('sidebar');
       const animPanel = document.getElementById('anim-panel');
+      const mobileActions = document.getElementById('mobile-actions');
       if (toolbar) { this._savedToolbarDisplay = toolbar.style.display; toolbar.style.display = 'none'; }
       if (sidebar) { this._savedSidebarDisplay = sidebar.style.display; sidebar.style.display = 'none'; }
       if (animPanel) { this._savedAnimPanelDisplay = animPanel.style.display; animPanel.style.display = 'none'; }
+      if (mobileActions) { this._savedMobileActionsDisplay = mobileActions.style.display; mobileActions.style.display = 'none'; }
       // 请求浏览器全屏
       const el = document.documentElement;
       const req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
@@ -346,9 +348,11 @@
       const toolbar = document.querySelector('.toolbar');
       const sidebar = document.getElementById('sidebar');
       const animPanel = document.getElementById('anim-panel');
+      const mobileActions = document.getElementById('mobile-actions');
       if (toolbar) toolbar.style.display = this._savedToolbarDisplay || '';
       if (sidebar) sidebar.style.display = this._savedSidebarDisplay || '';
       if (animPanel) animPanel.style.display = this._savedAnimPanelDisplay || '';
+      if (mobileActions) mobileActions.style.display = this._savedMobileActionsDisplay || '';
       // 退出浏览器全屏
       const exit = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
       if (exit) exit.call(document).catch(() => {});
@@ -838,18 +842,22 @@
       const toolbar = document.querySelector('header.toolbar');
       const sidebar = document.getElementById('sidebar');
       const panel = this._panelEl;
+      const mobileActions = document.getElementById('mobile-actions');
       if (toolbar) { this._savedToolbarDisplay = toolbar.style.display; toolbar.style.setProperty('display', 'none', 'important'); }
       if (sidebar) { this._savedSidebarDisplay = sidebar.style.display; sidebar.style.setProperty('display', 'none', 'important'); }
       if (panel) { this._savedAnimPanelDisplay = panel.style.display; panel.style.setProperty('display', 'none', 'important'); }
+      if (mobileActions) { this._savedMobileActionsDisplay = mobileActions.style.display; mobileActions.style.setProperty('display', 'none', 'important'); }
     },
 
     _restoreUIAfterRecord() {
       const toolbar = document.querySelector('header.toolbar');
       const sidebar = document.getElementById('sidebar');
       const panel = this._panelEl;
+      const mobileActions = document.getElementById('mobile-actions');
       if (toolbar) { toolbar.style.removeProperty('display'); toolbar.style.display = this._savedToolbarDisplay; }
       if (sidebar) { sidebar.style.removeProperty('display'); sidebar.style.display = this._savedSidebarDisplay; }
       if (panel) { panel.style.removeProperty('display'); panel.style.display = this._savedAnimPanelDisplay; }
+      if (mobileActions) { mobileActions.style.removeProperty('display'); mobileActions.style.display = this._savedMobileActionsDisplay; }
     },
 
     _updateRecordBtn() {
